@@ -609,9 +609,29 @@ function pickDate(v){
   prodDate = new Date(+p[0], +p[1]-1, +p[2]); showDate();
   say('La date de production est le '+speakDate(prodDate)+'. C\'est bon ?');
 }
+// Journal des impressions : adresse du script Google (vide = journal désactivé)
+const LOG_URL = '';
+function logPrint(name, n, d){
+  if(!LOG_URL) return;
+  let q=[]; try{ q = JSON.parse(localStorage.getItem('jhLogQ')||'[]'); }catch(e){}
+  q.push({produit:name, qte:n, dateProd:formatDateLabel(d)});
+  try{ localStorage.setItem('jhLogQ', JSON.stringify(q)); }catch(e){}
+  flushLog();
+}
+function flushLog(){
+  if(!LOG_URL) return;
+  let q=[]; try{ q = JSON.parse(localStorage.getItem('jhLogQ')||'[]'); }catch(e){}
+  if(!q.length) return;
+  const item = q[0];
+  fetch(LOG_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain'},body:JSON.stringify(item)})
+    .then(()=>{ q.shift(); try{ localStorage.setItem('jhLogQ', JSON.stringify(q)); }catch(e){} flushLog(); })
+    .catch(()=>{});   // pas d'Internet : on réessaiera à la prochaine impression
+}
+window.addEventListener('load', ()=>setTimeout(flushLog, 2000));
 function dateOk(){
   $('dtOv').classList.remove('show');
   printLabels(selected, qty, prodDate);
+  logPrint(selected.name, qty, prodDate);
   say('Impression lancée.');
   selected=null; qty=1;
 }
