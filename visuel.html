@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JH Étiquettes — visuel et voix</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jsbarcode/3.11.6/JsBarcode.all.min.js"></script>
+<style>
+  :root{--navy:#1B2A4A;--gold:#C8A94A;--green:#2E9E4F;--red:#D93636;--bg:#F4F6FA;--line:#DDE3EE}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Segoe UI',Arial,sans-serif;background:var(--bg);color:var(--navy);padding-bottom:30px}
+  button{font-family:inherit;cursor:pointer;border:none}
+
+  .head{position:sticky;top:0;z-index:50;background:var(--navy);box-shadow:0 2px 10px rgba(0,0,0,.3)}
+  .top{padding:10px 14px 6px;display:flex;align-items:center;gap:12px}
+  .mic{width:84px;height:84px;border-radius:50%;background:var(--gold);font-size:42px;box-shadow:0 4px 0 #9c812f;flex-shrink:0}
+  .mic.on,.small-mic.on{background:var(--red);box-shadow:0 4px 0 #9c2020;animation:pulse 1s infinite}
+  @keyframes pulse{50%{transform:scale(1.08)}}
+  .heard{flex:1;min-width:0;color:#fff;font-size:15px;font-weight:700;min-height:40px;display:flex;align-items:center}
+  .heard small{color:#8FA8D0;font-weight:600}
+  .tools{display:flex;flex-direction:column;gap:6px;align-items:flex-end}
+  .tools button{background:rgba(255,255,255,.14);color:#fff;border-radius:8px;padding:6px 10px;font-size:18px}
+  .tools span{color:#8FA8D0;font-size:11px;font-weight:700}
+  .searchbar{padding:0 14px 10px;display:flex;gap:8px}
+  .searchbar input{flex:1;min-width:0;height:44px;border-radius:10px;border:2px solid transparent;padding:0 14px;font-size:16px;outline:none}
+  .searchbar input:focus{border-color:var(--gold)}
+  .searchbar button{height:44px;padding:0 16px;border-radius:10px;background:var(--gold);color:var(--navy);font-weight:900;font-size:15px}
+
+  .warn{display:none;border-bottom:3px solid;padding:10px 14px;font-weight:700;font-size:14px;align-items:center;gap:10px}
+  .warn.show{display:flex}
+  .warn button{color:#fff;font-weight:800;padding:8px 12px;border-radius:8px}
+  #soundwarn,#micwarn{background:#FFF3E0;color:#B34700;border-color:#E65100}#soundwarn button{background:#E65100}
+  #loadwarn{background:#FDECEC;color:#9c2020;border-color:var(--red)}#loadwarn button{background:var(--red)}
+  #loading{padding:40px;text-align:center;font-size:22px;font-weight:800;color:#6B7A96}
+
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;padding:14px;max-width:1200px;margin:0 auto}
+  .card{background:#fff;border:3px solid var(--line);border-radius:16px;overflow:hidden;text-align:center;padding:0;transition:transform .1s}
+  .card:active{transform:scale(.96)}
+  .photo{aspect-ratio:1;display:flex;align-items:center;justify-content:center;font-size:64px;background:#fafbfd;overflow:hidden}
+  .photo img{width:100%;height:100%;object-fit:cover;display:block}
+  .cname{font-size:12px;font-weight:700;padding:6px 6px 8px;color:#556}
+  .hint{max-width:1200px;margin:8px auto 0;padding:0 14px;font-weight:800;color:var(--gold);display:none}
+  .hint.show{display:block}
+
+  .overlay{position:fixed;inset:0;background:rgba(27,42,74,.92);z-index:100;display:none;align-items:center;justify-content:center;padding:16px;overflow:auto}
+  .overlay.show{display:flex}
+  .panel{background:#fff;border-radius:24px;padding:20px;width:100%;max-width:440px;text-align:center;position:relative}
+  .panel .photo{width:170px;height:170px;margin:0 auto 10px;border-radius:18px;font-size:90px;aspect-ratio:auto}
+  .panel h2{font-size:20px;font-weight:900;margin-bottom:12px}
+  .qrow{display:flex;align-items:center;justify-content:center;gap:14px;margin:8px 0 14px}
+  .qbtn{width:76px;height:76px;border-radius:50%;background:var(--bg);border:3px solid var(--line);font-size:44px;font-weight:900;color:var(--navy)}
+  .qnum{font-size:84px;font-weight:900;min-width:130px;line-height:1}
+  .quick{display:flex;gap:8px;justify-content:center;margin-bottom:14px;flex-wrap:wrap}
+  .quick button{background:var(--bg);border:2px solid var(--line);border-radius:12px;font-size:24px;font-weight:900;padding:8px 16px;color:var(--navy)}
+  .big-actions{display:flex;gap:14px}
+  .big-actions button{flex:1;height:110px;border-radius:20px;font-size:68px;color:#fff;font-weight:900}
+  .ok{background:var(--green);box-shadow:0 5px 0 #1f7438}
+  .no{background:var(--red);box-shadow:0 5px 0 #9c2020}
+  .confirm-line{font-size:44px;font-weight:900;margin-bottom:6px}
+  .confirm-line span{color:var(--gold)}
+  .small-mic{width:64px;height:64px;border-radius:50%;background:var(--gold);font-size:30px;margin-bottom:10px}
+  .home{position:absolute;top:10px;right:10px;width:44px;height:44px;border-radius:50%;background:var(--bg);font-size:22px}
+  .bigdate{font-size:38px;font-weight:900;line-height:1.15;margin:4px 0 6px;text-transform:capitalize}
+  .datesub{color:#6B7A96;font-size:13px;font-weight:700;margin-bottom:12px}
+  #dateFix{display:none;margin-bottom:14px;align-items:center;justify-content:center;gap:10px}
+  #dateFix.show{display:flex}
+  #dateFix input{font-size:18px;font-weight:700;padding:10px;border:2px solid var(--line);border-radius:10px}
+  #start .panel button.go{width:100%;height:120px;border-radius:20px;background:var(--green);font-size:70px;color:#fff;box-shadow:0 5px 0 #1f7438}
+</style>
+</head>
+<body>
+
+<div id="start" class="overlay show">
+  <div class="panel">
+    <h2>JH Étiquettes</h2>
+    <p style="margin-bottom:16px;color:#6B7A96;font-size:14px">Touchez pour démarrer (active le son)</p>
+    <button class="go" onclick="startApp()">🔊</button>
+  </div>
+</div>
+
+<div class="head">
+  <div class="top">
+    <button class="mic" id="mic" onclick="listen(onCommand)">🎤</button>
+    <div class="heard" id="heard"><small>Appuyez sur le micro ou touchez une photo</small></div>
+    <div class="tools"><button onclick="say('Test du son. Un, deux, trois.')" title="Tester le son">🔊</button><span id="count"></span></div>
+  </div>
+  <div class="searchbar">
+    <input id="search" placeholder="🔍 Chercher ou écrire : poulet découpé 10" oninput="onSearch()" onkeydown="if(event.key==='Enter')searchGo()">
+    <button onclick="searchGo()">OK</button>
+  </div>
+</div>
+<div class="warn" id="soundwarn">🔇 Le son ne part pas. Vérifiez le volume de l'ordinateur.
+  <button onclick="say('Test du son. Un, deux, trois.')">🔊 Tester</button></div>
+<div class="warn" id="micwarn">🎙️ Micro indisponible. Autorisez le micro dans Chrome (icône à gauche de l'adresse). Vous pouvez toujours toucher les photos.</div>
+<div class="warn" id="loadwarn"><span id="loadmsg">Impossible de charger les produits.</span> <button onclick="loadSheet()">↻ Réessayer</button></div>
+
+<div id="loading">Chargement des produits…</div>
+<div class="hint" id="hint">👇 Touchez la bonne photo</div>
+<div class="grid" id="grid"></div>
+
+<!-- quantité -->
+<div class="overlay" id="qtyOv">
+  <div class="panel">
+    <button class="home" onclick="cancelAll()">✖</button>
+    <div class="photo" id="qPhoto"></div>
+    <h2 id="qName"></h2>
+    <button class="small-mic" id="qMic" onclick="listen(onQtyVoice)">🎤</button>
+    <div class="qrow">
+      <button class="qbtn" onclick="chg(-1)">−</button>
+      <div class="qnum" id="qNum">1</div>
+      <button class="qbtn" onclick="chg(1)">+</button>
+    </div>
+    <div class="quick">
+      <button onclick="setQ(5)">5</button><button onclick="setQ(10)">10</button>
+      <button onclick="setQ(20)">20</button><button onclick="setQ(50)">50</button>
+    </div>
+    <div class="big-actions">
+      <button class="no" onclick="cancelAll()">✖</button>
+      <button class="ok" onclick="toConfirm()">➜</button>
+    </div>
+  </div>
+</div>
+
+<!-- confirmation produit + quantité -->
+<div class="overlay" id="cfOv">
+  <div class="panel">
+    <div class="photo" id="cPhoto"></div>
+    <div class="confirm-line"><span id="cQty"></span> ×</div>
+    <h2 id="cName"></h2>
+    <div class="big-actions">
+      <button class="no" onclick="cancelAll()">✖</button>
+      <button class="ok" onclick="toDate()">✔</button>
+    </div>
+  </div>
+</div>
+
+<!-- confirmation date de production -->
+<div class="overlay" id="dtOv">
+  <div class="panel">
+    <button class="home" onclick="cancelAll()">🏠</button>
+    <div style="font-size:60px">📅</div>
+    <div class="datesub">Date de production</div>
+    <div class="bigdate" id="dDate"></div>
+    <div id="dateFix">
+      <button class="small-mic" style="margin:0" id="dMic" onclick="listen(onDateVoice)">🎤</button>
+      <input type="date" id="dPick" onchange="pickDate(this.value)">
+    </div>
+    <div class="big-actions">
+      <button class="no" onclick="dateNo()">✖</button>
+      <button class="ok" onclick="dateOk()">✔</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ════════════════════════════════════════════
+// CONFIG — même Google Sheet que l'outil actuel (lecture seule)
+// ════════════════════════════════════════════
+const SHEET_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQmhXTV8Qy-1-5TjW4JglDelVo_ny93GgPmV1nDQ9aK9r9B8cfRItDPr92GVT_wgtdNW81_atLa8yZZ/pub?gid=304061721&single=true&output=csv';
+
+// ════════════════════════════════════════════
+// LOGIQUE PURE (reconnaissance des phrases)
+// ════════════════════════════════════════════
+// ==== PURE-START
+const STOP = new Set(['de','du','des','d','la','le','les','l','un','une','et','a','au','aux','en','pour','sans','avec','sur',
+  'je','veux','voudrais','imprime','imprimer','impression','etiquette','etiquettes','svp','stp','sil','plait','fois','x',
+  'ok','donne','moi','mets','mettre','fais','faire','il','me','faut','besoin','j','ai','cl','g','kg','ml','litre','litres']);
+const NUM = {zero:0,un:1,une:1,deux:2,trois:3,quatre:4,cinq:5,six:6,sept:7,huit:8,neuf:9,dix:10,onze:11,douze:12,treize:13,
+  quatorze:14,quinze:15,seize:16,vingt:20,trente:30,quarante:40,cinquante:50,soixante:60,cent:100,douzaine:12,dizaine:10};
+const MONTHS = ['janvier','fevrier','mars','avril','mai','juin','juillet','aout','septembre','octobre','novembre','decembre'];
+
+function norm(s){
+  return s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[’']/g,' ').replace(/[^a-z0-9 ]+/g,' ').replace(/\s+/g,' ').trim();
+}
+function stem(w){
+  w = w.replace(/(s|x)$/,'');
+  while(w.length>3 && w.endsWith('e')) w = w.slice(0,-1);
+  return w;
+}
+function parseQty(text){
+  const t = norm(text);
+  const d = t.match(/\b\d{1,2}\b/);          // 1 à 99 seulement (« 400 » = poids, pas une quantité)
+  if(d) return parseInt(d[0],10);
+  const toks = t.split(' ');
+  let n=0, seen=false, prev='';
+  for(const w of toks){
+    if(w==='et'){ continue; }
+    if(w==='vingt' || w==='vingts'){ n = (prev==='quatre') ? n-4+80 : n+20; seen=true; prev=w; continue; }
+    if(w==='douzaine' || w==='dizaine'){ n = (n||1)*NUM[w]; seen=true; prev=w; continue; }
+    if(w==='cent' || w==='cents'){ n = (n||1)*100; seen=true; prev=w; continue; }
+    if(w in NUM){ n += NUM[w]; seen=true; prev=w; continue; }
+    prev=w;
+  }
+  return seen ? n : null;
+}
+function contentTokens(text){
+  return norm(text).split(' ').filter(w=>w && !/^\d+$/.test(w) && !(w in NUM) && !STOP.has(w)).map(stem).filter(w=>w.length>0);
+}
+function productTokens(p){
+  return new Set(norm(p.name).split(' ').filter(w=>w && !/^\d/.test(w) && !STOP.has(w)).map(stem));
+}
+// → {product} si un seul gagnant, {candidates} si plusieurs, {} si rien
+function findProduct(text, products){
+  const u = contentTokens(text);
+  if(!u.length) return {};
+  const scored = products.map(p=>{
+    const pt = p._pt || (p._pt = productTokens(p));
+    const hit = u.filter(w=>pt.has(w)).length;
+    return {p, hit, prec:hit/u.length, rec:hit/Math.max(pt.size,1)};
+  }).filter(x=>x.hit>0 && x.prec>=0.6);
+  if(!scored.length) return {};
+  const best = Math.max(...scored.map(x=>x.prec));
+  const top = scored.filter(x=>x.prec===best);
+  if(top.length===1) return {product:top[0].p};
+  const full = top.filter(x=>x.rec===1);
+  if(full.length===1) return {product:full[0].p};
+  return {candidates: top.map(x=>x.p)};
+}
+const PREP = new Set(['de','du','des','d','a','au','aux','en','et','avec','sans','pour','sur']);
+function pluralWord(w){
+  const l = w.toLowerCase();
+  if(/\d/.test(l) || /(s|x|z)$/.test(l)) return w;
+  if(/al$/.test(l)) return w.slice(0,-2)+'aux';
+  if(/eau$/.test(l)) return w+'x';
+  return w+'s';
+}
+function pluralName(p){
+  if(p.plural) return p.plural;
+  let afterPrep = false;
+  return p.name.split(' ').map(w=>{
+    const n = norm(w);
+    if(PREP.has(n) || /\d/.test(n) || /^[(\[]/.test(w)) afterPrep = true;
+    return afterPrep ? w : pluralWord(w);
+  }).join(' ');
+}
+// Le texte reste « exact » ; seule la prononciation des unités est précisée
+function forSpeech(s){
+  return s.replace(/(\d)\s*G\b/gi,'$1 grammes').replace(/(\d)\s*KG\b/gi,'$1 kilos')
+          .replace(/(\d)\s*CL\b/gi,'$1 centilitres').replace(/(\d)\s*ML\b/gi,'$1 millilitres')
+          .replace(/(\d)\s*L\b/gi,'$1 litre').replace(/-/g,' à ');
+}
+// Date dite à l'oral : « aujourd'hui », « demain », « hier », « le 18 », « 18 décembre », « 18/12 »
+function parseDateFR(text, today){
+  const base = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  const add = n => { const x=new Date(base); x.setDate(x.getDate()+n); return x; };
+  const raw = text.toLowerCase();
+  const sl = raw.match(/(\d{1,2})\s*[\/\-.]\s*(\d{1,2})/);
+  if(sl){ const d=+sl[1], m=+sl[2]-1; if(m>=0&&m<12&&d>=1&&d<=31) return new Date(base.getFullYear(), m, d); }
+  const t = norm(text);
+  if(/apres demain/.test(t)) return add(2);
+  if(/avant hier/.test(t)) return add(-2);
+  if(/demain/.test(t)) return add(1);
+  if(/\bhier\b/.test(t)) return add(-1);
+  if(/aujourd|maintenant|ce jour/.test(t)) return add(0);
+  const mi = MONTHS.findIndex(m=>t.includes(m));
+  if(mi>=0){
+    const before = t.slice(0, t.indexOf(MONTHS[mi]));
+    const d = /\bpremier\b|\b1er\b/.test(before) ? 1 : parseQty(before);
+    if(d && d>=1 && d<=31) return new Date(base.getFullYear(), mi, d);
+    return null;
+  }
+  const d = parseQty(t);
+  if(d && d>=1 && d<=31){
+    const x = new Date(base.getFullYear(), base.getMonth(), d);
+    return x.getDate()===d ? x : null;
+  }
+  return null;
+}
+function speakDate(d){
+  return d.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'});
+}
+// ==== PURE-END
+
+// ════════════════════════════════════════════
+// DONNÉES
+// ════════════════════════════════════════════
+const $ = id => document.getElementById(id);
+let PRODUCTS = [];
+let selected=null, qty=1, pendingQty=null, prodDate=null, visible=null;
+
+function parseCSVRow(row) {
+  const result = []; let cur = '', inQ = false;
+  for (let i = 0; i < row.length; i++) {
+    const c = row[i];
+    if (c === '"') { if (inQ && row[i+1] === '"') { cur += '"'; i++; } else inQ = !inQ; }
+    else if (c === ',' && !inQ) { result.push(cur.trim()); cur = ''; }
+    else cur += c;
+  }
+  result.push(cur.trim());
+  return result;
+}
+function normalizeBarcode(raw) {
+  let b = String(raw).trim().replace(/\D/g, '');
+  if (b.length === 14 && b.startsWith('0')) b = b.slice(1);
+  return b;
+}
+
+async function loadSheet(){
+  $('loadwarn').classList.remove('show'); $('loading').style.display='block';
+  try{
+    const r = await fetch(SHEET_URL, {cache:'no-store'});
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    const lines = (await r.text()).split('\n').filter(l=>l.trim());
+    if(lines.length<2) throw new Error('Feuille vide');
+    const h = parseCSVRow(lines[0]).map(x=>x.toLowerCase().trim());
+    const iName = h.findIndex(x=>x.includes('nom'));
+    const iEan  = h.findIndex(x=>x.includes('code')||x.includes('ean')||x.includes('barr'));
+    const iDlv  = h.findIndex(x=>x.includes('dlv')||x.includes('dur'));
+    const iPhoto= h.findIndex(x=>x.includes('photo')||x.includes('image'));
+    const iPlur = h.findIndex(x=>x.includes('plur'));
+    if(iName<0||iEan<0) throw new Error('Colonnes Nom/Code introuvables');
+    PRODUCTS = [];
+    for(let i=1;i<lines.length;i++){
+      const c = parseCSVRow(lines[i]);
+      const name = (c[iName]||'').trim(), ean = normalizeBarcode(c[iEan]||'');
+      if(!name||!ean) continue;
+      PRODUCTS.push({id:PRODUCTS.length, name, ean, dlv: iDlv>=0 ? (parseInt(c[iDlv])||0) : 0,
+        photo: iPhoto>=0 ? (c[iPhoto]||'').trim() : '', plural: iPlur>=0 ? (c[iPlur]||'').trim() : ''});
+    }
+    $('count').textContent = PRODUCTS.length+' produits';
+    $('loading').style.display='none';
+    renderGrid();
+  }catch(e){
+    $('loading').style.display='none';
+    $('loadmsg').textContent = 'Impossible de charger les produits (' + e.message + '). Vérifiez Internet.';
+    $('loadwarn').classList.add('show');
+  }
+}
+
+// ════════════════════════════════════════════
+// AFFICHAGE
+// ════════════════════════════════════════════
+function directImg(u){
+  if(!u) return '';
+  const m = u.match(/drive\.google\.com\/file\/d\/([\w-]+)/) || u.match(/drive\.google\.com\/(?:open|uc)\?[^#]*id=([\w-]+)/);
+  return m ? 'https://drive.google.com/thumbnail?id='+m[1]+'&sz=w500' : u;
+}
+const esc = s => s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+function photoHTML(p){
+  return p.photo ? `<img loading="lazy" src="${esc(directImg(p.photo))}" alt="" onerror="this.replaceWith(document.createTextNode('🏷️'))">` : '🏷️';
+}
+function renderGrid(){
+  const list = visible ? PRODUCTS.filter(p=>visible.has(p.id)) : PRODUCTS;
+  $('grid').innerHTML = list.map(p=>
+    `<button class="card" onclick="touch(${p.id})"><div class="photo">${photoHTML(p)}</div><div class="cname">${esc(p.name)}</div></button>`).join('');
+}
+function showOnly(list){ visible = list ? new Set(list.map(p=>p.id)) : null; $('hint').classList.toggle('show', !!list && list.length>1); renderGrid(); }
+
+// ════════════════════════════════════════════
+// VOIX : sortie
+// ════════════════════════════════════════════
+let spoke=false, spokeTimer=null;
+function say(text, cb){
+  if(!('speechSynthesis' in window)){ $('soundwarn').classList.add('show'); if(cb) cb(); return; }
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = 'fr-FR'; u.rate = .95;              // pas de voix imposée : Chrome choisit la voix française
+  spoke = false;
+  u.onstart = ()=>{ spoke=true; $('soundwarn').classList.remove('show'); };
+  u.onend = ()=>{ if(cb) cb(); };
+  speechSynthesis.speak(u);
+  clearTimeout(spokeTimer);
+  spokeTimer = setTimeout(()=>{ if(!spoke) $('soundwarn').classList.add('show'); }, 1800);
+}
+
+// ════════════════════════════════════════════
+// VOIX : entrée
+// ════════════════════════════════════════════
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec=null;
+function listen(handler){
+  if(!SR){ $('micwarn').classList.add('show'); return; }
+  speechSynthesis.cancel();
+  if(rec){ try{rec.abort()}catch(e){} }
+  rec = new SR(); rec.lang='fr-FR'; rec.interimResults=false; rec.maxAlternatives=3;
+  document.querySelectorAll('.mic,.small-mic').forEach(b=>b.classList.add('on'));
+  rec.onresult = e=>{
+    const alts = [...e.results[0]].map(a=>a.transcript);
+    $('heard').innerHTML = '« '+esc(alts[0])+' »';
+    handler(alts);
+  };
+  rec.onerror = e=>{ if(e.error==='not-allowed'||e.error==='service-not-allowed') $('micwarn').classList.add('show'); };
+  rec.onend = ()=>document.querySelectorAll('.mic,.small-mic').forEach(b=>b.classList.remove('on'));
+  try{ rec.start(); }catch(e){}
+}
+
+function onCommand(alts){
+  let q=null, found={};
+  for(const a of alts){
+    const f = findProduct(a, PRODUCTS);
+    if(f.product || (f.candidates && !found.candidates)){ found=f; q=parseQty(a); if(f.product) break; }
+  }
+  if(found.product){
+    selected = found.product;
+    if(q){ qty=q; toConfirm(); } else { openQty(); }
+  } else if(found.candidates){
+    pendingQty = q;
+    showOnly(found.candidates);
+    say('Quel produit ? Touchez la photo.');
+  } else {
+    say("Je n'ai pas compris. Touchez la photo.");
+  }
+}
+function onQtyVoice(alts){
+  for(const a of alts){ const q=parseQty(a); if(q){ setQ(q); say(String(qty)+'. Touchez la flèche verte.'); return; } }
+  say("Je n'ai pas compris le nombre.");
+}
+
+// recherche écrite (barre du haut)
+function onSearch(){
+  const t = $('search').value.trim();
+  if(!t){ showOnly(null); return; }
+  const toks = norm(t).split(' ').filter(w=>w && !/^\d+$/.test(w) && !(w in NUM));
+  const list = PRODUCTS.filter(p=>{ const n=norm(p.name); return toks.every(w=>n.includes(w)); });
+  showOnly(list);
+}
+function searchGo(){
+  const t = $('search').value; if(!t.trim()) return;
+  $('heard').innerHTML = '« '+esc(t)+' »';
+  $('search').value=''; onCommand([t]);
+}
+
+// ════════════════════════════════════════════
+// ÉTAPES : produit → quantité → confirmation → date → impression
+// ════════════════════════════════════════════
+function touch(id){
+  selected = PRODUCTS.find(p=>p.id===id);
+  showOnly(null); $('search').value='';
+  if(pendingQty){ qty=pendingQty; pendingQty=null; toConfirm(); }
+  else openQty();
+}
+function openQty(){
+  qty = Math.max(1, qty||1);
+  $('qPhoto').innerHTML = photoHTML(selected);
+  $('qName').textContent = selected.name;
+  $('qNum').textContent = qty;
+  $('qtyOv').classList.add('show'); $('cfOv').classList.remove('show');
+  say(forSpeech(selected.name)+'. Combien ?');
+}
+function chg(d){ setQ(qty+d); }
+function setQ(n){ qty = Math.max(1, Math.min(200, n)); $('qNum').textContent = qty; }
+function toConfirm(){
+  $('qtyOv').classList.remove('show');
+  $('cPhoto').innerHTML = photoHTML(selected);
+  $('cQty').textContent = qty;
+  $('cName').textContent = qty>1 ? pluralName(selected) : selected.name;
+  $('cfOv').classList.add('show');
+  say(forSpeech(qty>1 ? qty+' '+pluralName(selected) : '1 '+selected.name)+'. On imprime ?');
+}
+function toDate(){
+  $('cfOv').classList.remove('show');
+  prodDate = new Date(); prodDate.setHours(0,0,0,0);
+  $('dateFix').classList.remove('show');
+  showDate();
+  $('dtOv').classList.add('show');
+  say('La date de production est le '+speakDate(prodDate)+'. C\'est bon ?');
+}
+function showDate(){
+  $('dDate').textContent = speakDate(prodDate);
+  $('dPick').value = prodDate.getFullYear()+'-'+String(prodDate.getMonth()+1).padStart(2,'0')+'-'+String(prodDate.getDate()).padStart(2,'0');
+}
+function dateNo(){
+  $('dateFix').classList.add('show');
+  say('Dites la date, ou choisissez-la.', ()=>listen(onDateVoice));
+}
+function onDateVoice(alts){
+  for(const a of alts){
+    const d = parseDateFR(a, new Date());
+    if(d){ prodDate=d; showDate(); say('La date de production est le '+speakDate(d)+'. C\'est bon ?'); return; }
+  }
+  say("Je n'ai pas compris la date. Dites par exemple : demain, ou le dix-huit décembre.");
+}
+function pickDate(v){
+  if(!v) return; const p=v.split('-');
+  prodDate = new Date(+p[0], +p[1]-1, +p[2]); showDate();
+  say('La date de production est le '+speakDate(prodDate)+'. C\'est bon ?');
+}
+function dateOk(){
+  $('dtOv').classList.remove('show');
+  printLabels(selected, qty, prodDate);
+  say('Impression lancée.');
+  selected=null; qty=1;
+}
+function cancelAll(){
+  ['qtyOv','cfOv','dtOv'].forEach(i=>$(i).classList.remove('show'));
+  selected=null; qty=1; pendingQty=null; showOnly(null); say('Annulé.');
+}
+
+// ════════════════════════════════════════════
+// ÉTIQUETTE ET IMPRESSION (même format que l'outil actuel : 70 × 40 mm)
+// ════════════════════════════════════════════
+function formatDateLabel(d){
+  return String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')+'/'+String(d.getFullYear()).slice(-2);
+}
+function getSVGString(barcode){
+  const tmp = document.createElementNS('http://www.w3.org/2000/svg','svg');
+  tmp.style.display='none'; document.body.appendChild(tmp);
+  try{ JsBarcode(tmp, barcode, {format:'EAN13', width:1.8, height:58, displayValue:true, fontSize:12, margin:2}); }
+  catch(e){ try{ JsBarcode(tmp, barcode, {format:'CODE128', width:1.5, height:55, displayValue:true, fontSize:11, margin:2}); }catch(e2){} }
+  const s = tmp.outerHTML; document.body.removeChild(tmp); return s;
+}
+function printLabels(p, n, d){
+  let datesLine = '';
+  if(p.dlv>0){
+    const dlv = new Date(d); dlv.setDate(dlv.getDate()+p.dlv);
+    datesLine = `<p style="font-size:11px;font-weight:900;margin:2px 0 0;color:#111;font-family:Arial,sans-serif;">Prod: ${formatDateLabel(d)} &nbsp;·&nbsp; DLV: ${formatDateLabel(dlv)}</p>`;
+  }
+  const nameFontSize = p.name.length > 30 ? '12px' : '16px';
+  const labelHTML = `
+    <div style="text-align:center;padding:1mm 2mm 1mm;width:100%;">
+      <p style="font-size:${nameFontSize};font-weight:900;margin:0 0 1px;font-family:Arial,sans-serif;line-height:1.15;">${esc(p.name)}</p>
+      ${getSVGString(p.ean)}
+      ${datesLine}
+    </div>`;
+  let body = '';
+  for(let i=0;i<n;i++) body += `<div class="label">${labelHTML}</div>`;
+  const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"><style>
+      @page { size: 70mm 40mm; margin: 1mm; }
+      * { box-sizing: border-box; }
+      body { margin: 0; padding: 0; }
+      .label { width: 68mm; height: 38mm; overflow: hidden; page-break-after: always; display: flex; align-items: center; justify-content: center; }
+      svg { width: 100%; height: auto; }
+    </style></head><body>${body}</body></html>`;
+  const f = document.createElement('iframe');
+  f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
+  document.body.appendChild(f);
+  f.onload = ()=>{ f.contentWindow.focus(); f.contentWindow.print(); setTimeout(()=>f.remove(), 60000); };
+  f.srcdoc = html;
+}
+
+function startApp(){
+  $('start').classList.remove('show');
+  say('Bonjour. Touchez une photo, ou appuyez sur le micro.');
+}
+if(!SR) $('micwarn').classList.add('show');
+loadSheet();
+</script>
+</body>
+</html>
