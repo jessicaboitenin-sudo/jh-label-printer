@@ -198,6 +198,7 @@ function norm(s){
 function stem(w){
   w = w.replace(/(s|x)$/,'');
   while(w.length>3 && w.endsWith('e')) w = w.slice(0,-1);
+  if(w.length>6 && w.endsWith('er')) w = w.slice(0,-2);   // « découper » entendu pour « découpé »
   return w;
 }
 // « 900 g », « 33 cl », « 1 kilo » : un nombre suivi d'une unité est un poids ou un volume, pas une quantité
@@ -521,6 +522,8 @@ function onCommand(alts){
     const f = findProduct(a, PRODUCTS);
     if(f.product || (f.candidates && !found.candidates)){ found=f; q=parseQty(a); if(f.product) break; }
   }
+  // la quantité dite au départ ne doit jamais être redemandée : on la cherche dans toutes les versions entendues
+  if(!q){ for(const a of alts){ const n=parseQty(a); if(n){ q=n; break; } } }
   if(found.product){
     selected = found.product;
     if(q){ qty=q; toConfirm(); } else { openQty(); }
