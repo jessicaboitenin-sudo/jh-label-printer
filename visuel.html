@@ -26,6 +26,11 @@
   .searchbar input:focus{border-color:var(--gold)}
   .searchbar button{height:44px;padding:0 16px;border-radius:10px;background:var(--gold);color:var(--navy);font-weight:900;font-size:15px}
 
+  .tabs{display:flex;gap:6px;padding:0 14px 10px;overflow-x:auto}
+  .tab{flex:1 0 auto;min-width:68px;background:rgba(255,255,255,.12);color:#fff;border-radius:12px;padding:5px 8px 6px;font-size:12px;font-weight:800;display:flex;flex-direction:column;align-items:center;gap:0;border:3px solid transparent}
+  .tab b{font-size:28px;line-height:1.15;font-weight:400}
+  .tab i{font-style:normal;font-size:10px;opacity:.7}
+  .tab.on{background:#fff;color:var(--navy);border-color:var(--gold)}
   .warn{display:none;border-bottom:3px solid;padding:10px 14px;font-weight:700;font-size:14px;align-items:center;gap:10px}
   .warn.show{display:flex}
   .warn button{color:#fff;font-weight:800;padding:8px 12px;border-radius:8px}
@@ -93,6 +98,7 @@
     <input id="search" placeholder="🔍 Chercher ou écrire : poulet découpé 10" oninput="onSearch()" onkeydown="if(event.key==='Enter')searchGo()">
     <button onclick="searchGo()">OK</button>
   </div>
+  <div class="tabs" id="tabs"></div>
 </div>
 <div class="warn" id="soundwarn">🔇 Le son ne part pas. Vérifiez le volume de l'ordinateur.
   <button onclick="say('Test du son. Un, deux, trois.')">🔊 Tester</button></div>
@@ -282,6 +288,27 @@ function parseDateFR(text, today){
   }
   return null;
 }
+// Catégorie déduite du nom (utilisée seulement si le Sheet n'a pas de colonne « Catégorie »)
+function categorize(name){
+  const n = norm(name);
+  if(/crevette|gambas|langouste|ecrevisse|calamar|crabe|homard|huitre|moule/.test(n)) return 'mer';
+  if(/poisson|tilapia|capitaine|carpe|dorade|saumon|merou|sosso|thon|silure|sardine|machoiron/.test(n)) return 'poisson';
+  if(/\bjus\b|bissap|gnanmankou|eau de coco/.test(n) && !/cody|biere|vin|whisky|cidre/.test(n)) return 'jus';
+  if(/poulet|abats/.test(n)) return 'poulet';
+  if(/ananas|mangue|papaye|pasteque|kiwi|orange|avocat|raisin|fruits? frais/.test(n) && !/chips|cody/.test(n)) return 'fruits';
+  return '';
+}
+// Valeur écrite dans une colonne « Catégorie » du Sheet → onglet
+function catFromSheet(v){
+  const n = norm(v||'');
+  if(!n) return null;
+  if(/fruits? de mer|mer/.test(n)) return 'mer';
+  if(/poulet/.test(n)) return 'poulet';
+  if(/poisson/.test(n)) return 'poisson';
+  if(/jus|boisson/.test(n)) return 'jus';
+  if(/fruit/.test(n)) return 'fruits';
+  return '';
+}
 function speakDate(d){
   return d.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'});
 }
@@ -324,6 +351,7 @@ async function loadSheet(){
     const iDlv  = h.findIndex(x=>x.includes('dlv')||x.includes('dur'));
     const iPhoto= h.findIndex(x=>x.includes('photo')||x.includes('image'));
     const iPlur = h.findIndex(x=>x.includes('plur'));
+    const iCat  = h.findIndex(x=>x.includes('cat'));
     if(iName<0||iEan<0) throw new Error('Colonnes Nom/Code introuvables');
     PRODUCTS = [];
     for(let i=1;i<lines.length;i++){
@@ -331,11 +359,12 @@ async function loadSheet(){
       const name = (c[iName]||'').trim(), ean = normalizeBarcode(c[iEan]||'');
       if(!name||!ean) continue;
       PRODUCTS.push({id:PRODUCTS.length, name, ean, dlv: iDlv>=0 ? (parseInt(c[iDlv])||0) : 0,
-        photo: iPhoto>=0 ? (c[iPhoto]||'').trim() : '', plural: iPlur>=0 ? (c[iPlur]||'').trim() : ''});
+        photo: iPhoto>=0 ? (c[iPhoto]||'').trim() : '', plural: iPlur>=0 ? (c[iPlur]||'').trim() : '',
+        cat: (iCat>=0 ? catFromSheet(c[iCat]) : null) ?? categorize(name)});
     }
     $('count').textContent = PRODUCTS.length+' produits';
     $('loading').style.display='none';
-    renderGrid();
+    renderTabs(); renderGrid();
   }catch(e){
     $('loading').style.display='none';
     $('loadmsg').textContent = 'Impossible de charger les produits (' + e.message + '). Vérifiez Internet.';
@@ -355,12 +384,36 @@ const esc = s => s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quo
 function photoHTML(p){
   return p.photo ? `<img loading="lazy" src="${esc(directImg(p.photo))}" alt="" onerror="this.replaceWith(document.createTextNode('🏷️'))">` : '🏷️';
 }
+const TABS = [
+  {k:'tous',    icon:'📋', label:'Tous'},
+  {k:'poulet',  icon:'🍗', label:'Poulet'},
+  {k:'poisson', icon:'🐟', label:'Poisson'},
+  {k:'mer',     icon:'🦐', label:'Fruits de mer'},
+  {k:'jus',     icon:'🧃', label:'Jus'},
+  {k:'fruits',  icon:'🍍', label:'Fruits'}
+];
+let tab = 'tous';
+function renderTabs(){
+  $('tabs').innerHTML = TABS.map(t=>{
+    const n = t.k==='tous' ? PRODUCTS.length : PRODUCTS.filter(p=>p.cat===t.k).length;
+    return `<button class="tab${tab===t.k&&!visible?' on':''}" onclick="setTab('${t.k}')"><b>${t.icon}</b>${t.label}<i>${n}</i></button>`;
+  }).join('');
+}
+function setTab(k){
+  tab = k; $('search').value=''; visible=null; $('hint').classList.remove('show');
+  renderTabs(); renderGrid(); window.scrollTo({top:0});
+}
 function renderGrid(){
-  const list = visible ? PRODUCTS.filter(p=>visible.has(p.id)) : PRODUCTS;
+  const list = visible ? PRODUCTS.filter(p=>visible.has(p.id))
+             : (tab==='tous' ? PRODUCTS : PRODUCTS.filter(p=>p.cat===tab));
   $('grid').innerHTML = list.map(p=>
     `<button class="card" onclick="touch(${p.id})"><div class="photo">${photoHTML(p)}</div><div class="cname">${esc(p.name)}</div></button>`).join('');
 }
-function showOnly(list){ visible = list ? new Set(list.map(p=>p.id)) : null; $('hint').classList.toggle('show', !!list && list.length>1); renderGrid(); }
+function showOnly(list){
+  visible = list ? new Set(list.map(p=>p.id)) : null;   // recherche et voix cherchent dans tous les produits
+  $('hint').classList.toggle('show', !!list && list.length>1);
+  renderTabs(); renderGrid();
+}
 
 // ════════════════════════════════════════════
 // VOIX : sortie
