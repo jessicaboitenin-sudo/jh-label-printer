@@ -186,7 +186,8 @@ const SHEET_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQmhXTV8Qy-1-
 // ==== PURE-START
 const STOP = new Set(['de','du','des','d','la','le','les','l','un','une','et','a','au','aux','en','pour','sans','avec','sur',
   'je','veux','voudrais','imprime','imprimer','impression','etiquette','etiquettes','svp','stp','sil','plait','fois','x',
-  'ok','donne','moi','mets','mettre','fais','faire','il','me','faut','besoin','j','ai','cl','g','kg','ml','litre','litres']);
+  'ok','donne','moi','mets','mettre','fais','faire','il','me','faut','besoin','j','ai','cl','g','kg','ml','litre','litres',
+  'gramme','grammes','kilo','kilos','kilogramme','kilogrammes','centilitre','centilitres','millilitre','millilitres']);
 const NUM = {zero:0,un:1,une:1,deux:2,trois:3,quatre:4,cinq:5,six:6,sept:7,huit:8,neuf:9,dix:10,onze:11,douze:12,treize:13,
   quatorze:14,quinze:15,seize:16,vingt:20,trente:30,quarante:40,cinquante:50,soixante:60,cent:100,douzaine:12,dizaine:10};
 const MONTHS = ['janvier','fevrier','mars','avril','mai','juin','juillet','aout','septembre','octobre','novembre','decembre'];
@@ -199,10 +200,18 @@ function stem(w){
   while(w.length>3 && w.endsWith('e')) w = w.slice(0,-1);
   return w;
 }
+// « 900 g », « 33 cl », « 1 kilo » : un nombre suivi d'une unité est un poids ou un volume, pas une quantité
+const UNIT_RE = /\b\d+\s*(g|gr|grammes?|kg|kilos?|kilogrammes?|cl|centilitres?|ml|millilitres?|litres?)\b/g;
+const UNITW = '(?:grammes?|gr|g|kg|kilos?|kilogrammes?|cl|ml|centilitres?|millilitres?|litres?)';
+const UNITW_RE = new RegExp('\\b(?:(?:'+Object.keys(NUM).concat(['cents','vingts','et']).join('|')+')\\s+)+'+UNITW+'\\b','g');   // « quarante centilitres »
 function parseQty(text){
-  const t = norm(text);
+  const t = norm(text).replace(UNIT_RE,' ').replace(UNITW_RE,' ').replace(/\s+/g,' ').trim();
   const d = t.match(/\b\d{1,2}\b/);          // 1 à 99 seulement (« 400 » = poids, pas une quantité)
   if(d) return parseInt(d[0],10);
+  const n = parseWords(t);
+  return (n!==null && n<100) ? n : null;
+}
+function parseWords(t){
   const toks = t.split(' ');
   let n=0, seen=false, prev='';
   for(const w of toks){
@@ -232,11 +241,30 @@ function findProduct(text, products){
   }).filter(x=>x.hit>0 && x.prec>=0.6);
   if(!scored.length) return {};
   const best = Math.max(...scored.map(x=>x.prec));
-  const top = scored.filter(x=>x.prec===best);
+  let top = scored.filter(x=>x.prec===best);
   if(top.length===1) return {product:top[0].p};
+  // Le poids dit à l'oral (« 900 grammes ») départage les produits qui ne diffèrent que par leur poids
+  const hints = sizeHints(text);
+  if(hints.length){
+    const m = top.filter(x=>hints.some(h=>productNums(x.p).has(h)));
+    if(m.length===1) return {product:m[0].p};
+    if(m.length>1) top = m;
+  }
   const full = top.filter(x=>x.rec===1);
   if(full.length===1) return {product:full[0].p};
   return {candidates: top.map(x=>x.p)};
+}
+// Nombres de 3 ou 4 chiffres dits dans la phrase : « 900 grammes », « 400 g »
+function sizeHints(text){
+  const t = norm(text), hs = new Set();
+  (t.match(/\b\d{3,4}\b/g)||[]).forEach(x=>hs.add(String(parseInt(x,10))));
+  (t.match(UNIT_RE)||[]).forEach(m=>hs.add(String(parseInt(m,10))));      // « 33 cl » → 33
+  (t.match(UNITW_RE)||[]).forEach(m=>{ const q=parseWords(m.replace(new RegExp(UNITW+'$'),'').trim()); if(q) hs.add(String(q)); });  // « quarante centilitres » → 40
+  if(!hs.size && /\bcents?\b/.test(t)){ const q=parseWords(t); if(q && q>=100) hs.add(String(q)); }
+  return [...hs];
+}
+function productNums(p){
+  return p._nums || (p._nums = new Set((norm(p.name).match(/\d+/g)||[]).map(x=>String(parseInt(x,10)))));
 }
 const PREP = new Set(['de','du','des','d','a','au','aux','en','et','avec','sans','pour','sur']);
 function pluralWord(w){
