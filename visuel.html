@@ -671,9 +671,11 @@ function printLabels(p, n, d){
   const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"><style>
       @page { size: 70mm 40mm; margin: 1mm; }
       * { box-sizing: border-box; }
-      body { margin: 0; padding: 0; }
-      .label { width: 68mm; height: 38mm; overflow: hidden; page-break-after: always; display: flex; align-items: center; justify-content: center; }
-      svg { width: 100%; height: auto; }
+      html, body { margin: 0; padding: 0; }
+      /* hauteur volontairement un peu plus petite que la page : évite qu'un débordement de 0,1 mm crée une page blanche */
+      .label { width: 68mm; height: 36.5mm; overflow: hidden; break-after: page; page-break-after: always; break-inside: avoid; display: flex; align-items: center; justify-content: center; }
+      .label:last-child { break-after: auto; page-break-after: auto; }
+      svg { width: 100%; height: auto; max-height: 24mm; }
     </style></head><body>${body}</body></html>`;
   const f = document.createElement('iframe');
   f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
