@@ -681,15 +681,15 @@ function printLabels(prodDate) {
   let datesLine = '';
   if (selected.dlvJours > 0) {
     const dlv = calcDLV(d, selected.dlvJours);
-    datesLine = `<p style="font-size:11px;font-weight:900;margin:2px 0 0;color:#111;font-family:Arial,sans-serif;">Prod: ${formatDateLabel(d)} &nbsp;·&nbsp; DLV: ${formatDateLabel(dlv)}</p>`;
+    datesLine = `<p style="font-size:11px;font-weight:900;margin:2px 0 0;flex:none;color:#111;font-family:Arial,sans-serif;">Prod: ${formatDateLabel(d)} &nbsp;·&nbsp; DLV: ${formatDateLabel(dlv)}</p>`;
   }
 
   // Nom long → taille réduite pour libérer de la place pour la date
   const nameFontSize = selected.name.length > 30 ? '12px' : '16px';
 
   const labelHTML = `
-    <div style="text-align:center;padding:1mm 2mm 1mm;width:100%;">
-      <p style="font-size:${nameFontSize};font-weight:900;margin:0 0 1px;font-family:Arial,sans-serif;line-height:1.15;">${selected.name}</p>
+    <div class="inner">
+      <p style="font-size:${nameFontSize};font-weight:900;margin:0 0 1px;flex:none;font-family:Arial,sans-serif;line-height:1.15;">${selected.name}</p>
       ${svgStr}
       ${datesLine}
     </div>`;
@@ -704,8 +704,10 @@ function printLabels(prodDate) {
       @page { size: 70mm 40mm; margin: 1mm; }
       * { box-sizing: border-box; }
       body { margin: 0; padding: 0; }
-      .label { width: 68mm; height: 38mm; overflow: hidden; page-break-after: always; display: flex; align-items: center; justify-content: center; }
-      svg { width: 100%; height: auto; }
+      .label { width: 68mm; height: 36.5mm; overflow: hidden; break-after: page; page-break-after: always; break-inside: avoid; display: flex; align-items: center; justify-content: center; }
+      .label:last-child { break-after: auto; page-break-after: auto; }
+      .inner { text-align:center; padding:1mm 2mm; width:100%; height:100%; display:flex; flex-direction:column; justify-content:center; }
+      .inner svg { flex:1 1 0; min-height:0; width:100%; height:auto; }
     </style>
   </head><body>`);
   for (let i = 0; i < qty; i++) {
