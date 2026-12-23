@@ -646,24 +646,24 @@ function cancelAll(){
 function formatDateLabel(d){
   return String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')+'/'+String(d.getFullYear()).slice(-2);
 }
-function getSVGString(barcode){
+function getSVGString(barcode, compact){
   const tmp = document.createElementNS('http://www.w3.org/2000/svg','svg');
   tmp.style.display='none'; document.body.appendChild(tmp);
-  try{ JsBarcode(tmp, barcode, {format:'EAN13', width:1.8, height:58, displayValue:true, fontSize:12, margin:2}); }
-  catch(e){ try{ JsBarcode(tmp, barcode, {format:'CODE128', width:1.5, height:55, displayValue:true, fontSize:11, margin:2}); }catch(e2){} }
+  try{ JsBarcode(tmp, barcode, {format:'EAN13', width:1.8, height:compact?36:58, displayValue:true, fontSize:12, margin:2}); }
+  catch(e){ try{ JsBarcode(tmp, barcode, {format:'CODE128', width:1.5, height:compact?34:55, displayValue:true, fontSize:11, margin:2}); }catch(e2){} }
   const s = tmp.outerHTML; document.body.removeChild(tmp); return s;
 }
 function printLabels(p, n, d){
   let datesLine = '';
   if(p.dlv>0){
     const dlv = new Date(d); dlv.setDate(dlv.getDate()+p.dlv);
-    datesLine = `<p style="font-size:11px;font-weight:900;margin:2px 0 0;flex:none;color:#111;font-family:Arial,sans-serif;">Prod: ${formatDateLabel(d)} &nbsp;·&nbsp; DLV: ${formatDateLabel(dlv)}</p>`;
+    datesLine = `<p style="font-size:11px;font-weight:900;margin:2px 0 0;color:#111;font-family:Arial,sans-serif;">Prod: ${formatDateLabel(d)} &nbsp;·&nbsp; DLV: ${formatDateLabel(dlv)}</p>`;
   }
   const nameFontSize = p.name.length > 30 ? '12px' : '16px';
   const labelHTML = `
-    <div class="inner">
-      <p style="font-size:${nameFontSize};font-weight:900;margin:0 0 1px;flex:none;font-family:Arial,sans-serif;line-height:1.15;">${esc(p.name)}</p>
-      ${getSVGString(p.ean)}
+    <div style="text-align:center;padding:1mm 2mm 1mm;width:100%;">
+      <p style="font-size:${nameFontSize};font-weight:900;margin:0 0 1px;font-family:Arial,sans-serif;line-height:1.15;">${esc(p.name)}</p>
+      ${getSVGString(p.ean, p.name.length > 24)}
       ${datesLine}
     </div>`;
   const css = `
@@ -671,9 +671,7 @@ function printLabels(p, n, d){
       * { box-sizing: border-box; }
       body { margin: 0; padding: 0; }
       .label { width: 68mm; height: 38mm; overflow: hidden; page-break-after: always; display: flex; align-items: center; justify-content: center; }
-      .inner { text-align:center; padding:1mm 2mm; width:100%; height:100%; display:flex; flex-direction:column; justify-content:center; }
-      /* le code-barres prend la place qui reste : nom sur 2 lignes + date toujours visibles */
-      .inner svg { flex:1 1 0; min-height:0; width:100%; height:auto; }`;
+      svg { width: 100%; height: auto; }`;
   // même méthode que l'ancien outil : une fenêtre d'impression dédiée
   const win = window.open('', '_blank', 'width=400,height=500');
   if(win){
